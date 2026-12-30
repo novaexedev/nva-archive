@@ -1,6 +1,8 @@
 (()=>{
-if(!window.supabase)return;
-const sb=window.supabase.createClient('https://nkufrajmbdcnvfddncbu.supabase.co','sb_publishable_YhXh0WO6SXiRRXr8AV6aww_UHKEZA9t');
+if(!window.supabase||window.nvaLoaded)return;
+window.nvaLoaded=true;
+const URL_='https://nkufrajmbdcnvfddncbu.supabase.co',KEY_='sb_publishable_YhXh0WO6SXiRRXr8AV6aww_UHKEZA9t';
+const sb=window.supabase.createClient(URL_,KEY_);
 const files=()=>sb.storage.from('archives');
 const clone=o=>JSON.parse(JSON.stringify(o),(k,x)=>(k==='id'||k==='cur')&&typeof x==='string'?x.replace(/\W/g,''):['sd','face','full'].includes(k)&&typeof x==='string'&&!x.startsWith('data:image/')?'':x);
 const shareId=new URLSearchParams(location.search).get('s');
@@ -46,12 +48,11 @@ const setRec=o=>{try{localStorage.setItem('nva-sync',JSON.stringify({...rec(),..
 const localSave=save,draw=render,shared=new URLSearchParams(location.search).get('s');
 let loaded;
 save=function(){localSave();setRec({dirty:true,n:Date.now()});clearTimeout(timer);timer=setTimeout(sync,2500)};
-render=function(){if(shared!==null)return view();draw();decorate();box();shareButtons();if(!ready){ready=true;sync()}};
+render=function(){if(shared!==null)return view().catch(e=>{document.querySelector('#app').innerHTML='<p>화면을 그리지 못했어요.<br><small>'+esc(e.message)+'</small></p>'});draw();decorate();box();shareButtons();if(!ready){ready=true;sync()}};
 function box(){
 if(!(home||!pair()))return;
 const d=document.createElement('article');d.style.marginTop='16px';d.style.textAlign='center';
 d.innerHTML=user?`<small>${esc(user.email||'로그인됨')}<br>${esc(status)}</small><br><button class="btn">로그아웃</button>`:'<small>로그인하면 다른 기기에서도 볼 수 있어요.</small><br><button class="btn">Google로 로그인</button>';
-if(user){const m=el('공유 링크 관리',manage);d.append(document.createElement('br'),m)}
 d.querySelector('button').onclick=async()=>{
 if(user){await sb.auth.signOut();return}
 const {error}=await sb.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+location.pathname}});
@@ -87,12 +88,16 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()});
 window.addEventListener('online',sync);
 
 const dlg=()=>document.querySelector('#dlg');
-function el(text,fn){const b=document.createElement('button');b.type='button';b.className='mini';b.textContent=text;b.onclick=fn;return b}
+function el(text,fn,cls='mini'){const b=document.createElement('button');b.type='button';b.className=cls;b.textContent=text;b.onclick=fn;return b}
 function modal(html,...buttons){const d=dlg();d.onclick=null;d.innerHTML=html;const r=document.createElement('div');r.className='row end';r.append(...buttons,el('닫기',()=>d.close()));d.append(r);if(!d.open)d.showModal()}
-function decorate(){const p=pair();if(home||!p)return;
-document.querySelectorAll('#app button[data-a=edit]').forEach(b=>{const {k,id}=b.dataset;if(['dream','char','au','story'].includes(k))b.parentNode.append(el('공유',()=>choose(k,id)))});
-const t=document.querySelector('#app button[data-a=add][data-k=time]');if(t)t.before(el('타임라인 공유',()=>choose('time')));
-if(tab==='gal'&&(p.imgs||[]).length){const g=document.querySelector('#app .grid');if(g)g.before(el('갤러리 공유',()=>choose('gallery')))}}
+function decorate(){const p=pair();
+document.querySelectorAll('#app .nva-share').forEach(x=>x.remove());
+const near=document.querySelector(home||!p?'#app [data-a=theme]':'#app [data-a=home]');
+if(near&&user){let w=near.parentNode;if(!w.classList.contains('nva-nav')){w=document.createElement('div');w.className='row nva-nav';near.before(w);w.append(near)}const l=el('공유 링크',manage);l.className='nva-share';w.append(l)}
+if(home||!p)return;
+document.querySelectorAll('#app button[data-a=edit]').forEach(b=>{const {k,id}=b.dataset;if(['dream','char','au','story'].includes(k))b.parentNode.append(el('공유',()=>choose(k,id),'mini nva-share'))});
+const t=document.querySelector('#app button[data-a=add][data-k=time]');if(t)t.before(el('타임라인 공유',()=>choose('time'),'mini nva-share'));
+if(tab==='gal'&&(p.imgs||[]).length){const g=document.querySelector('#app .grid');if(g)g.before(el('갤러리 공유',()=>choose('gallery'),'mini nva-share'))}}
 function choose(k,id){if(!user)return say('홈에서 먼저 로그인해 주세요.');
 const who=['dream','char','au'].includes(k),opts=who?[['setting','설정'],['prompt','캐릭터 프롬프트'],['outfit','의상 프롬프트'],['extra','추가 항목'],['img','이미지']].concat(k==='au'?[['story','서사']]:[]):[];
 modal('<p>링크를 아는 사람은 누구나 볼 수 있어요.</p>'+opts.map(o=>`<label style="display:block"><input type="checkbox" data-o="${o[0]}" checked> ${o[1]}</label>`).join(''),el('링크 만들기',()=>make(k,id,new Set([...dlg().querySelectorAll('[data-o]:checked')].map(x=>x.dataset.o)))))}
@@ -114,11 +119,16 @@ async function manage(){const {data,error}=await sb.from('shares').select('id,na
 if(error)return say('목록을 불러오지 못했어요.');
 modal(data.length?'<p>삭제하면 그 링크는 더 열리지 않아요.</p>':'<p>만든 공유 링크가 없어요.</p>');
 for(const x of data){const r=document.createElement('div');r.className='lab';const n=document.createElement('span');n.textContent=x.name;
-r.append(n,el('삭제',async()=>{const {error}=await sb.from('shares').delete().eq('id',x.id);if(error)say('삭제하지 못했어요.');else r.remove()}));dlg().lastChild.before(r)}}
+const u=location.origin+location.pathname+'?s='+x.id,g=document.createElement('div');g.className='row';
+g.append(el('복사',()=>navigator.clipboard.writeText(u).then(()=>say('복사했어요'),()=>say('복사하지 못했어요.'))),el('열기',()=>location.href=u),el('삭제',async()=>{const {error}=await sb.from('shares').delete().eq('id',x.id);if(error)say('삭제하지 못했어요.');else r.remove()}));r.append(n,g);dlg().lastChild.before(r)}}
 async function view(){theme();const app=document.querySelector('#app');
 if(loaded===undefined){loaded=null;app.innerHTML='<p>불러오는 중…</p>';
-const {data,error}=await sb.rpc('get_share',{share_id:shared});
-if(error||!data){app.innerHTML='<p>찾을 수 없는 링크예요.</p>';return}
+let data;
+try{const stop=new AbortController();setTimeout(()=>stop.abort(),45000);
+const res=await fetch(URL_+'/rest/v1/rpc/get_share',{method:'POST',headers:{apikey:KEY_,'Content-Type':'application/json'},body:JSON.stringify({share_id:shared}),signal:stop.signal});
+if(!res.ok)throw new Error('서버 오류 '+res.status);data=await res.json()}
+catch(e){app.innerHTML='<p>불러오지 못했어요. 새로고침해 주세요.<br><small>'+esc(e.message)+'</small></p>';return}
+if(!data){app.innerHTML='<p>삭제됐거나 없는 링크예요.</p>';return}
 const pic=v=>typeof v==='string'&&v.startsWith('data:image/')?v:'';
 loaded=JSON.parse(JSON.stringify(data),(k,v)=>k==='id'?String(v).replace(/\W/g,''):['face','full','sd'].includes(k)?pic(v):k==='imgs'?(v||[]).map(pic).filter(Boolean):v)}
 if(!loaded)return;
