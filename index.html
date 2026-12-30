@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>NVA Archive</title>
+<link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-192.png"><link rel="icon" href="icon-192.png"><meta name="theme-color" content="#73a0b4">
 <meta name="claude:search" content="NVA Archive는 드림 페어 설정 아카이브 체험판이다. 캐릭터와 의상 프롬프트, 타임라인, AU, D-DAY, 갤러리를 정리한다. 다크·화이트 테마와 포인트 색을 고를 수 있다.">
 <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@700&family=Gowun+Dodum&family=Nanum+Myeongjo&family=Nanum+Pen+Script&family=Noto+Sans+KR&display=swap" rel="stylesheet">
 <style>
@@ -214,5 +215,6 @@ try{const q=indexedDB.open('nva',1);q.onupgradeneeded=()=>q.result.createObjectS
 q.onsuccess=()=>{idb=q.result;const g=idb.transaction('s').objectStore('s').get('db');g.onsuccess=()=>{if(g.result)db=g.result;else old();render()};g.onerror=()=>say('저장된 내용을 읽지 못했어요.')};
 q.onerror=()=>{old();render();fail()}}catch(e){old();render();fail()}
 </script>
+<script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js')</script>
 </body>
 </html>
